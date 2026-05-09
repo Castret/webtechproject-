@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Expense Leak Finder</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #0f0f0f;
+            color: #e0e0e0;
+            font-family: 'Courier New', monospace;
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 640px;
+            margin: 0 auto;
+        }
+
+        /* Landing Section */
+        #landing {
+            text-align: center;
+            padding: 60px 20px;
+            animation: fadeIn 0.6s ease-in;
+        }
+
+        #landing h1 {
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            color: #00ff88;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
+        }
+
+        #landing p {
+            font-size: 1.1em;
+            margin-bottom: 30px;
+            color: #a0a0a0;
+        }
+
+        .btn {
+            background: #00ff88;
+            color: #0f0f0f;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1em;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            background: #00dd77;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.5);
+            transform: scale(1.05);
+        }
+
+        .btn-secondary {
+            background: #ff4444;
+            color: #fff;
+        }
+
+        .btn-secondary:hover {
+            background: #dd3333;
+            box-shadow: 0 0 15px rgba(255, 68, 68, 0.5);
+        }
+
+        /* Form Section */
+        #formSection {
+            display: none;
+            background: #1a1a1a;
+            padding: 30px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            animation: slideUp 0.5s ease-out;
+        }
+
+        #formSection.show {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+            color: #00ff88;
+            font-size: 0.95em;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            background: #252525;
+            border: 1px solid #333;
+            color: #e0e0e0;
+            font-family: 'Courier New', monospace;
+            border-radius: 4px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #00ff88;
+            box-shadow: 0 0 8px rgba(0, 255, 136, 0.3);
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 30px;
+        }
+
+        .form-actions button {
+            flex: 1;
+        }
+
+        /* Results Section */
+        #resultsSection {
+            display: none;
+            animation: slideUp 0.5s ease-out;
+        }
+
+        #resultsSection.show {
+            display: block;
+        }
+
+        .results-card {
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 3px solid #333;
+        }
+
+        .results-card.warning {
+            border-left-color: #ff4444;
+        }
+
+        .results-card.positive {
+            border-left-color: #00ff88;
+        }
+
+        .card-title {
+            color: #00ff88;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .card-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+
+        .leak-score {
+            color: #ff4444;
+        }
+
+        .savings-rate {
+            color: #00ff88;
+        }
+
+        .category-breakdown {
+            margin-bottom: 15px;
+        }
+
+        .category-name {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            font-size: 0.9em;
+        }
+
+        .bar {
+            width: 100%;
+            height: 8px;
+            background: #252525;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: #00ff88;
+            transition: width 0.3s ease;
+            border-radius: 4px;
+        }
+
+        .bar-fill.warning {
+            background: #ff4444;
+        }
+
+        .insights {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .insight {
+            background: #252525;
+            padding: 15px;
+            border-radius: 4px;
+            border-left: 2px solid #ff4444;
+            font-size: 0.95em;
+            line-height: 1.5;
+        }
+
+        .insight.positive {
+            border-left-color: #00ff88;
+        }
+
+        .insight-icon {
+            margin-right: 8px;
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Responsive */
+        @media (max-width: 480px) {
+            #landing h1 {
+                font-size: 1.8em;
+            }
+            .container {
+                padding: 0;
+            }
+            #formSection, .results-card {
+                padding: 20px 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Landing Section -->
+        <section id="landing">
+            <h1>💰 LEAK FINDER</h1>
+            <p>Uncover where your money is drifting. Get AI-powered insights on your expense habits and fix those leaks today.</p>
+            <button class="btn" onclick="startAnalysis()">Start Analyzing</button>
+        </section>
+
+        <!-- Form Section -->
+        <section id="formSection">
+            <h2 style="margin-bottom: 25px; color: #00ff88;">📊 Enter Your Monthly Expenses</h2>
+            <form id="expenseForm" onsubmit="analyzeExpenses(event)">
+                <div class="form-group">
+                    <label for="income">💵 Monthly Income (take-home)</label>
+                    <input type="number" id="income" placeholder="5000" min="0" step="100" required>
+                </div>
+                <div class="form-group">
+                    <label for="rent">🏠 Rent / Housing</label>
+                    <input type="number" id="rent" placeholder="1200" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="groceries">🛒 Food / Groceries</label>
+                    <input type="number" id="groceries" placeholder="300" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="dining">🍕 Dining Out</label>
+                    <input type="number" id="dining" placeholder="150" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="subscriptions">🎬 Subscriptions (Netflix, Spotify, etc.)</label>
+                    <input type="number" id="subscriptions" placeholder="40" min="0" step="10">
+                </div>
+                <div class="form-group">
+                    <label for="transport">🚗 Transport / Gas</label>
+                    <input type="number" id="transport" placeholder="200" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="shopping">🛍️ Shopping / Clothes</label>
+                    <input type="number" id="shopping" placeholder="200" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="entertainment">🎮 Entertainment / Hobbies</label>
+                    <input type="number" id="entertainment" placeholder="100" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="misc">📦 Miscellaneous</label>
+                    <input type="number" id="misc" placeholder="100" min="0" step="50">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn">Find My Leaks</button>
+                    <button type="button" class="btn btn-secondary" onclick="resetApp()">Reset</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Results Section -->
+        <section id="resultsSection">
+            <div class="results-card positive">
+                <div class="card-title">Savings Overview</div>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <div style="font-size: 0.9em; color: #a0a0a0; margin-bottom: 5px;">Savings Rate</div>
+                        <div class="card-value savings-rate" id="savingsRate">28%</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-size: 0.9em; color: #a0a0a0; margin-bottom: 5px;">Monthly Savings</div>
+                        <div class="card-value" style="color: #00ff88;" id="monthlySavings">$1,400</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="results-card warning">
+                <div class="card-title">⚠️ Leak Score</div>
+                <div class="card-value leak-score" id="leakScore">42/100</div>
+                <div style="font-size: 0.9em; color: #a0a0a0; margin-top: 10px;">Higher score = more potential leaks in your spending</div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">🎯 Top Leak Categories</div>
+                <div id="topLeaks" style="margin-top: 15px;"></div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">📈 Category Breakdown (% of Income)</div>
+                <div id="categoryBreakdown" style="margin-top: 15px;"></div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">💡 AI Insights</div>
+                <div class="insights" id="insightsContainer" style="margin-top: 15px;"></div>
+            </div>
+
+            <div class="results-card positive">
+                <div class="card-title">💰 Potential Monthly Savings</div>
+                <div class="card-value" style="color: #00ff88;" id="potentialSavings">$300</div>
+                <div style="font-size: 0.9em; color: #a0a0a0; margin-top: 10px;">If you fix all detected leaks</div>
+            </div>
+
+            <button class="btn btn-secondary" onclick="resetApp()" style="width: 100%; margin-top: 20px;">← Back to Input</button>
+        </section>
+    </div>
+
+    <script>
+        const LEAK_THRESHOLDS = {
+            dining: 0.10,
+            subscriptions: 0.05,
+            shopping: 0.15,
+            entertainment: 0.10,
+            transport: 0.12,
+            rent: 0.35,
+            groceries: 0.12
+        };
+
+        function startAnalysis() {
+            document.getElementById('landing').style.display = 'none';
+            document.getElementById('formSection').classList.add('show');
+        }
+
+        function analyzeExpenses(e) {
+            e.preventDefault();
+
+            const income = parseFloat(document.getElementById('income').value) || 0;
+            if (income <= 0) {
+                alert('Please enter a valid income');
+                return;
+            }
+
+            const expenses = {
+                rent: parseFloat(document.getElementById('rent').value) || 0,
+                groceries: parseFloat(document.getElementById('groceries').value) || 0,
+                dining: parseFloat(document.getElementById('dining').value) || 0,
+                subscriptions: parseFloat(document.getElementById('subscriptions').value) || 0,
+                transport: parseFloat(document.getElementById('transport').value) || 0,
+                shopping: parseFloat(document.getElementById('shopping').value) || 0,
+                entertainment: parseFloat(document.getElementById('entertainment').value) || 0,
+                misc: parseFloat(document.getElementById('misc').value) || 0
+            };
+
+            const totalSpending = Object.values(expenses).reduce((a, b) => a + b, 0);
+            const savings = income - totalSpending;
+            const savingsRate = Math.max(0, (savings / income) * 100).toFixed(1);
+
+            // Calculate leaks
+            let leakScore = 0;
+            let totalExcess = 0;
+            const leaks = [];
+
+            for (const [category, threshold] of Object.entries(LEAK_THRESHOLDS)) {
+                const amount = expenses[category];
+                const percent = (amount / income) * 100;
+                const thresholdPercent = threshold * 100;
+                if (percent > thresholdPercent) {
+                    const excess = amount - (threshold * income);
+                    leaks.push({ category, amount, percent, excess, threshold: thresholdPercent });
+                    leakScore += (percent - thresholdPercent);
+                    totalExcess += excess;
+                }
+            }
+
+            leakScore = Math.min(100, Math.round(leakScore));
+
+            // Display results
+            document.getElementById('savingsRate').textContent = savingsRate + '%';
+            document.getElementById('monthlySavings').textContent = '$' + Math.round(savings).toLocaleString();
+            document.getElementById('leakScore').textContent = leakScore + ' / 100';
+            document.getElementById('potentialSavings').textContent = '$' + Math.round(totalExcess).toLocaleString();
+
+            // Top leaks
+            const topLeaks = leaks.sort((a, b) => b.excess - a.excess).slice(0, 3);
+            const topLeaksHTML = topLeaks.map(leak => 
+                `<div style="padding: 8px 0; border-bottom: 1px solid #333; font-size: 0.9em;">
+                    <div style="color: #ff4444; font-weight: bold;">⚠️ ${capitalize(leak.category)}</div>
+                    <div style="color: #a0a0a0; margin-top: 4px;">$${Math.round(leak.excess)} over budget (${leak.percent.toFixed(1)}% of income)</div>
+                </div>`
+            ).join('');
+            document.getElementById('topLeaks').innerHTML = topLeaksHTML || '<div style="color: #a0a0a0;">No major leaks detected!</div>';
+
+            // Category breakdown
+            const breakdownHTML = Object.entries(expenses).map(([cat, amount]) => {
+                const percent = (amount / income) * 100;
+                const isLeak = leaks.find(l => l.category === cat);
+                return `<div class="category-breakdown">
+                    <div class="category-name">
+                        <span>${capitalize(cat)}</span>
+                        <span>$${amount.toFixed(0)}</span>
+                    </div>
+                    <div class="bar">
+                        <div class="bar-fill ${isLeak ? 'warning' : ''}" style="width: ${Math.min(percent, 100)}%"></div>
+                    </div>
+                    <div style="font-size: 0.8em; color: #a0a0a0; text-align: right;">${percent.toFixed(1)}% of income</div>
+                </div>`;
+            }).join('');
+            document.getElementById('categoryBreakdown').innerHTML = breakdownHTML;
+
+            // Generate insights
+            const insights = generateInsights(expenses, income, leaks, savingsRate);
+            const insightsHTML = insights.map(insight => 
+                `<div class="insight ${insight.positive ? 'positive' : ''}">
+                    <span class="insight-icon">${insight.positive ? '✓' : '⚠️'}</span>${insight.text}
+                </div>`
+            ).join('');
+            document.getElementById('insightsContainer').innerHTML = insightsHTML;
+
+            // Show results
+            document.getElementById('resultsSection').classList.add('show');
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function generateInsights(expenses, income, leaks, savingsRate) {
+            const insights = [];
+
+            if (leaks.length === 0) {
+                insights.push({ text: 'Your spending is well-balanced! Keep it up.', positive: true });
+            } else {
+                const topLeak = leaks[0];
+                insights.push({ 
+                    text: `You're spending ${(topLeak.percent / (topLeak.threshold * 100)).toFixed(1)}× the recommended amount on ${topLeak.category}.`,
+                    positive: false 
+                });
+            }
+
+            if (expenses.subscriptions > 0) {
+                const subPercent = (expenses.subscriptions / income) * 100;
+                if (subPercent > 5) {
+                    insights.push({ 
+                        text: `Consider auditing subscriptions. You could save $${Math.round(expenses.subscriptions * 0.4)}/month by canceling unused services.`,
+                        positive: false 
+                    });
+                }
+            }
+
+            if (expenses.dining > 0) {
+                const dinePercent = (expenses.dining / income) * 100;
+                if (dinePercent > 10) {
+                    insights.push({ 
+                        text: `Reducing dining out by 50% could save you $${Math.round(expenses.dining * 0.5)}/month.`,
+                        positive: false 
+                    });
+                }
+            }
+
+            if (expenses.shopping > 0 || expenses.entertainment > 0) {
+                const discretionary = (expenses.shopping + expenses.entertainment) / income * 100;
+                if (discretionary > 20) {
+                    insights.push({ 
+                        text: `Your discretionary spending (shopping + entertainment) is ${discretionary.toFixed(0)}% of income. Try reducing it to <20%.`,
+                        positive: false 
+                    });
+                }
+            }
+
+            if (savingsRate >= 20) {
+                insights.push({ 
+                    text: `Great savings rate of ${savingsRate}%! Invest this monthly surplus for long-term growth.`,
+                    positive: true 
+                });
+            }
+
+            return insights.slice(0, 5);
+        }
+
+        function capitalize(str) {
+            return str.charAt(0).toUpperCase() + str.slice(1);
+        }
+
+        function resetApp() {
+            document.getElementById('landing').style.display = 'block';
+            document.getElementById('formSection').classList.remove('show');
+            document.getElementById('resultsSection').classList.remove('show');
+            document.getElementById('expenseForm').reset();
+            window.scrollTo(0, 0);
+        }
+    </script>
+</body>
+</html>

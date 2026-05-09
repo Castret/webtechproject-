@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Leak Finder</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Landing Section -->
+        <section id="landing">
+            <h1>Expense Leak Finder</h1>
+            <p>Discover where your money goes and get insights to improve your savings.</p>
+            <button class="btn" onclick="startAnalysis()">Start Analyzing</button>
+        </section>
+
+        <!-- Form Section -->
+        <section id="formSection">
+            <h2>Monthly Expenses</h2>
+            <div class="currency-selector">
+                <label class="currency-label">Currency:</label>
+                <select id="currencySelect" onchange="updateCurrencyDisplay()">
+                    <option value="USD">USD ($)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
+                    <option value="JPY">JPY (¥)</option>
+                    <option value="INR">INR (₹)</option>
+                    <option value="AUD">AUD (A$)</option>
+                    <option value="CAD">CAD (C$)</option>
+                </select>
+            </div>
+            <form id="expenseForm" onsubmit="analyzeExpenses(event)">
+                <div class="form-group">
+                    <label for="income">Monthly Income</label>
+                    <input type="number" id="income" placeholder="5000" min="0" step="100" required>
+                </div>
+                <div class="form-group">
+                    <label for="rent">Rent / Housing</label>
+                    <input type="number" id="rent" placeholder="1200" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="groceries">Food / Groceries</label>
+                    <input type="number" id="groceries" placeholder="300" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="dining">Dining Out</label>
+                    <input type="number" id="dining" placeholder="150" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="subscriptions">Subscriptions</label>
+                    <input type="number" id="subscriptions" placeholder="40" min="0" step="10">
+                </div>
+                <div class="form-group">
+                    <label for="transport">Transport / Gas</label>
+                    <input type="number" id="transport" placeholder="200" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="shopping">Shopping</label>
+                    <input type="number" id="shopping" placeholder="200" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="entertainment">Entertainment</label>
+                    <input type="number" id="entertainment" placeholder="100" min="0" step="50">
+                </div>
+                <div class="form-group">
+                    <label for="misc">Miscellaneous</label>
+                    <input type="number" id="misc" placeholder="100" min="0" step="50">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn">Find Leaks</button>
+                    <button type="button" class="btn btn-secondary" onclick="resetApp()">Cancel</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Results Section -->
+        <section id="resultsSection">
+            <div class="results-card">
+                <div class="card-title">Savings Overview</div>
+                <div class="stats-row">
+                    <div class="stat-col">
+                        <div class="stat-label">Savings Rate</div>
+                        <div class="stat-value" id="savingsRate">28%</div>
+                    </div>
+                    <div class="stat-col">
+                        <div class="stat-label">Monthly Savings</div>
+                        <div class="stat-value" id="monthlySavings">$1,400</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">Leak Score</div>
+                <div class="card-value" id="leakScore">42 / 100</div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">Top Areas to Improve</div>
+                <div id="topLeaks"></div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">Category Breakdown</div>
+                <div id="categoryBreakdown"></div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">Expense Pie Chart</div>
+                <div class="chart-container">
+                    <canvas id="pieChart" width="300" height="300"></canvas>
+                </div>
+                <div class="chart-legend" id="pieLegend"></div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">Spending vs Budget</div>
+                <div class="chart-container">
+                    <canvas id="barChart" width="400" height="200"></canvas>
+                </div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">Tips</div>
+                <div class="insights" id="insightsContainer"></div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">Smart Suggestions</div>
+                <div id="suggestionsContainer"></div>
+            </div>
+
+            <div class="results-card">
+                <div class="card-title">Potential Monthly Savings</div>
+                <div class="card-value" id="potentialSavings">$300</div>
+            </div>
+
+            <button class="btn btn-secondary" onclick="backToForm()" style="width: 100%; margin-top: 20px;">Back to Input</button>
+        </section>
+    </div>
+
+    <script>
+        const LEAK_THRESHOLDS = {
+            dining: 0.10,
+            subscriptions: 0.05,
+            shopping: 0.15,
+            entertainment: 0.10,
+            transport: 0.12,
+            rent: 0.35,
+            groceries: 0.12
+        };
+
+        const CURRENCIES = {
+            USD: { symbol: '$', name: 'US Dollar' },
+            EUR: { symbol: '€', name: 'Euro' },
+            GBP: { symbol: '£', name: 'British Pound' },
+            JPY: { symbol: '¥', name: 'Japanese Yen' },
+            INR: { symbol: '₹', name: 'Indian Rupee' },
+            AUD: { symbol: 'A$', name: 'Australian Dollar' },
+            CAD: { symbol: 'C$', name: 'Canadian Dollar' }
+        };
+
+        let currentCurrency = 'USD';
+
+        function startAnalysis() {
+            document.getElementById('landing').style.display = 'none';
+            document.getElementById('formSection').classList.add('show');
+        }
+
+        function updateCurrencyDisplay() {
+            currentCurrency = document.getElementById('currencySelect').value;
+        }
+
+        function formatCurrency(value) {
+            const symbol = CURRENCIES[currentCurrency].symbol;
+            return symbol + Math.round(value).toLocaleString();
+        }
+
+        function backToForm() {
+            document.getElementById('resultsSection').classList.remove('show');
+            document.getElementById('formSection').classList.add('show');
+            document.getElementById('formSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function analyzeExpenses(e) {
+            e.preventDefault();
+
+            const income = parseFloat(document.getElementById('income').value) || 0;
+            if (income <= 0) {
+                alert('Please enter a valid income');
+                return;
+            }
+
+            const expenses = {
+                rent: parseFloat(document.getElementById('rent').value) || 0,
+                groceries: parseFloat(document.getElementById('groceries').value) || 0,
+                dining: parseFloat(document.getElementById('dining').value) || 0,
+                subscriptions: parseFloat(document.getElementById('subscriptions').value) || 0,
+                transport: parseFloat(document.getElementById('transport').value) || 0,
+                shopping: parseFloat(document.getElementById('shopping').value) || 0,
+                entertainment: parseFloat(document.getElementById('entertainment').value) || 0,
+                misc: parseFloat(document.getElementById('misc').value) || 0
+            };
+
+            const totalSpending = Object.values(expenses).reduce((a, b) => a + b, 0);
+            const savings = income - totalSpending;
+            const savingsRate = Math.max(0, (savings / income) * 100).toFixed(1);
+
+            // Calculate leaks
+            let leakScore = 0;
+            let totalExcess = 0;
+            const leaks = [];
+
+            for (const [category, threshold] of Object.entries(LEAK_THRESHOLDS)) {
+                const amount = expenses[category];
+                const percent = (amount / income) * 100;
+                const thresholdPercent = threshold * 100;
+                if (percent > thresholdPercent) {
+                    const excess = amount - (threshold * income);
+                    leaks.push({ category, amount, percent, excess, threshold: thresholdPercent });
+                    leakScore += (percent - thresholdPercent);
+                    totalExcess += excess;
+                }
+            }
+
+            leakScore = Math.min(100, Math.round(leakScore));
+
+            // Display results
+            document.getElementById('savingsRate').textContent = savingsRate + '%';
+            document.getElementById('monthlySavings').textContent = formatCurrency(savings);
+            document.getElementById('leakScore').textContent = leakScore + ' / 100';
+            document.getElementById('potentialSavings').textContent = formatCurrency(totalExcess);
+
+            // Top leaks
+            const topLeaks = leaks.sort((a, b) => b.excess - a.excess).slice(0, 3);
+            const topLeaksHTML = topLeaks.map(leak => 
+                `<div style="padding: 10px 0; border-bottom: 1px solid #30363d;">
+                    <div style="font-weight: 600; color: #e6edf3;">${capitalize(leak.category)}</div>
+                    <div style="color: #8b949e; margin-top: 4px; font-size: 0.9em;">${formatCurrency(leak.excess)} over budget</div>
+                </div>`
+            ).join('');
+            document.getElementById('topLeaks').innerHTML = topLeaksHTML || '<div style="color: #8b949e;">No major leaks detected</div>';
+
+            // Category breakdown
+            const breakdownHTML = Object.entries(expenses).map(([cat, amount]) => {
+                const percent = (amount / income) * 100;
+                const isLeak = leaks.find(l => l.category === cat);
+                return `<div class="category-breakdown">
+                    <div class="category-name">
+                        <span>${capitalize(cat)}</span>
+                        <span>${formatCurrency(amount)}</span>
+                    </div>
+                    <div class="bar">
+                        <div class="bar-fill ${isLeak ? 'warning' : ''}" style="width: ${Math.min(percent, 100)}%"></div>
+                    </div>
+                    <div style="font-size: 0.8em; color: #8b949e; text-align: right;">${percent.toFixed(1)}%</div>
+                </div>`;
+            }).join('');
+            document.getElementById('categoryBreakdown').innerHTML = breakdownHTML;
+
+            // Generate insights
+            const insights = generateInsights(expenses, income, leaks, savingsRate);
+            const insightsHTML = insights.map(insight => 
+                `<div class="insight ${insight.positive ? 'positive' : ''}">
+                    ${insight.text}
+                </div>`
+            ).join('');
+            document.getElementById('insightsContainer').innerHTML = insightsHTML;
+
+            // Generate suggestions
+            const suggestions = generateSmartSuggestions(expenses, income, leaks, savingsRate);
+            const suggestionsHTML = suggestions.map(suggestion => 
+                `<div class="suggestion-card ${suggestion.type}">
+                    <strong>${suggestion.title}:</strong> ${suggestion.text}
+                </div>`
+            ).join('');
+            document.getElementById('suggestionsContainer').innerHTML = suggestionsHTML;
+
+            // Show results
+            document.getElementById('formSection').classList.remove('show');
+            document.getElementById('resultsSection').classList.add('show');
+            
+            // Draw charts after DOM updates
+            setTimeout(() => {
+                const pieCanvas = document.getElementById('pieChart');
+                const barCanvas = document.getElementById('barChart');
+                if (pieCanvas) drawPieChart(expenses, pieCanvas);
+                if (barCanvas) drawBarChart(expenses, income, leaks, barCanvas);
+            }, 100);
+            
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function generateInsights(expenses, income, leaks, savingsRate) {
+            const insights = [];
+
+            if (leaks.length === 0) {
+                insights.push({ text: 'Your spending is balanced. Keep it up.', positive: true });
+            } else {
+                const topLeak = leaks[0];
+                insights.push({ 
+                    text: `You spend ${(topLeak.percent / (topLeak.threshold * 100)).toFixed(1)}× the recommended amount on ${capitalize(topLeak.category)}.`,
+                    positive: false 
+                });
+            }
+
+            if (expenses.subscriptions > 0) {
+                const subPercent = (expenses.subscriptions / income) * 100;
+                if (subPercent > 5) {
+                    insights.push({ 
+                        text: `Review subscriptions. You could save $${Math.round(expenses.subscriptions * 0.4)} by canceling unused services.`,
+                        positive: false 
+                    });
+                }
+            }
+
+            if (expenses.dining > 0) {
+                const dinePercent = (expenses.dining / income) * 100;
+                if (dinePercent > 10) {
+                    insights.push({ 
+                        text: `Cutting dining out by 50% could save $${Math.round(expenses.dining * 0.5)} monthly.`,
+                        positive: false 
+                    });
+                }
+            }
+
+            if (expenses.shopping > 0 || expenses.entertainment > 0) {
+                const discretionary = (expenses.shopping + expenses.entertainment) / income * 100;
+                if (discretionary > 20) {
+                    insights.push({ 
+                        text: `Discretionary spending is ${discretionary.toFixed(0)}% of income. Try reducing to under 20%.`,
+                        positive: false 
+                    });
+                }
+            }
+
+            if (savingsRate >= 20) {
+                insights.push({ 
+                    text: `Savings rate of ${savingsRate}% is excellent. Invest this surplus for growth.`,
+                    positive: true 
+                });
+            }
+
+            return insights.slice(0, 5);
+        }
+
+        function generateSmartSuggestions(expenses, income, leaks, savingsRate) {
+            const suggestions = [];
+            
+            // Rent suggestions
+            if (expenses.rent > 0) {
+                const rentPercent = (expenses.rent / income) * 100;
+                if (rentPercent > 35) {
+                    suggestions.push({
+                        title: 'Housing Cost',
+                        text: `Your rent is ${rentPercent.toFixed(0)}% of income. Consider finding a cheaper place or getting a roommate to reduce this burden.`,
+                        type: 'warning'
+                    });
+                }
+            }
+
+            // Dining out optimization
+            if (expenses.dining > 0) {
+                const dinePercent = (expenses.dining / income) * 100;
+                if (dinePercent > 10) {
+                    const savings = Math.round(expenses.dining * 0.6);
+                    suggestions.push({
+                        title: 'Meal Planning',
+                        text: `Cook at home 3 out of 5 weekdays instead of dining out. Potential savings: ${formatCurrency(savings)}/month.`,
+                        type: 'warning'
+                    });
+                }
+            }
+
+            // Subscriptions audit
+            if (expenses.subscriptions > 0) {
+                const subPercent = (expenses.subscriptions / income) * 100;
+                suggestions.push({
+                    title: 'Subscription Audit',
+                    text: `Review your subscriptions monthly. Cancel services you don't use actively. Current spending: ${formatCurrency(expenses.subscriptions)}`,
+                    type: subPercent > 5 ? 'warning' : ''
+                });
+            }
+
+            // Shopping habits
+            if (expenses.shopping > 0) {
+                const shopPercent = (expenses.shopping / income) * 100;
+                if (shopPercent > 15) {
+                    suggestions.push({
+                        title: 'Smart Shopping',
+                        text: `Set a 30-day rule: wait 30 days before buying non-essential items. This could save ${formatCurrency(expenses.shopping * 0.3)}/month.`,
+                        type: 'warning'
+                    });
+                }
+            }
+
+            // Transport optimization
+            if (expenses.transport > 0) {
+                const transPercent = (expenses.transport / income) * 100;
+                if (transPercent > 12) {
+                    suggestions.push({
+                        title: 'Commute Options',
+                        text: `Explore public transit, carpooling, or biking. You could potentially save ${formatCurrency(expenses.transport * 0.3)}/month.`,
+                        type: 'warning'
+                    });
+                }
+            }
+
+            // Entertainment balance
+            if (expenses.entertainment > 0) {
+                const entPercent = (expenses.entertainment / income) * 100;
+                if (entPercent <= 5) {
+                    suggestions.push({
+                        title: 'Work-Life Balance',
+                        text: `Your entertainment spending is low. Budget a bit more for self-care and hobbies to maintain well-being.`,
+                        type: ''
+                    });
+                }
+            }
+
+            // Savings potential
+            if (savingsRate < 10) {
+                suggestions.push({
+                    title: 'Savings Goal',
+                    text: `Aim to save at least 10-15% of your income. Start with small cuts and build up to ${formatCurrency(income * 0.1)}/month savings.`,
+                    type: 'warning'
+                });
+            } else if (savingsRate >= 20) {
+                suggestions.push({
+                    title: 'Wealth Building',
+                    text: `Excellent! You're saving ${savingsRate}%. Consider investing for retirement or building an emergency fund.`,
+                    type: ''
+                });
+            }
+
+            return suggestions.slice(0, 6);
+        }
+
+        function capitalize(str) {
+            return str.charAt(0).toUpperCase() + str.slice(1);
+        }
+
+        function resetApp() {
+            document.getElementById('landing').style.display = 'block';
+            document.getElementById('formSection').classList.remove('show');
+            document.getElementById('resultsSection').classList.remove('show');
+            document.getElementById('expenseForm').reset();
+            window.scrollTo(0, 0);
+        }
+
+        // Chart rendering functions
+        const COLORS = ['#58a6ff', '#1f6feb', '#388bfd', '#79c0ff', '#a5d6ff', '#c9d1d9', '#8b949e', '#6e7681'];
+        const DPI = window.devicePixelRatio || 1;
+
+        function scaleCanvas(canvas, width, height) {
+            canvas.width = width * DPI;
+            canvas.height = height * DPI;
+            canvas.style.width = width + 'px';
+            canvas.style.height = height + 'px';
+            const ctx = canvas.getContext('2d');
+            ctx.scale(DPI, DPI);
+            return ctx;
+        }
+
+        function drawPieChart(expenses, canvas) {
+            const ctx = scaleCanvas(canvas, 300, 300);
+            const expenseValues = Object.entries(expenses).map(([_, v]) => v).filter(v => v > 0);
+            
+            if (expenseValues.length === 0) return;
+
+            const total = expenseValues.reduce((a, b) => a + b, 0);
+            const centerX = 300 / 2;
+            const centerY = 300 / 2;
+            const radius = 85;
+            let currentAngle = -Math.PI / 2;
+
+            const legend = document.getElementById('pieLegend');
+            legend.innerHTML = '';
+
+            Object.entries(expenses).forEach((entry, idx) => {
+                const [category, amount] = entry;
+                if (amount <= 0) return;
+
+                const sliceAngle = (amount / total) * Math.PI * 2;
+                const percent = ((amount / total) * 100).toFixed(1);
+
+                // Draw slice with border
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, currentAngle, currentAngle + sliceAngle);
+                ctx.closePath();
+                ctx.fillStyle = COLORS[idx % COLORS.length];
+                ctx.fill();
+                ctx.strokeStyle = '#0d1117';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Draw label
+                const labelAngle = currentAngle + sliceAngle / 2;
+                const labelX = centerX + Math.cos(labelAngle) * (radius * 0.7);
+                const labelY = centerY + Math.sin(labelAngle) * (radius * 0.7);
+                ctx.fillStyle = '#e6edf3';
+                ctx.font = 'bold 12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(percent + '%', labelX, labelY);
+
+                // Legend item
+                const legendItem = document.createElement('div');
+                legendItem.className = 'legend-item';
+                legendItem.innerHTML = `<div class="legend-color" style="background: ${COLORS[idx % COLORS.length]};"></div><span>${capitalize(category)} (${formatCurrency(amount)})</span>`;
+                legend.appendChild(legendItem);
+
+                currentAngle += sliceAngle;
+            });
+        }
+
+        function drawBarChart(expenses, income, leaks, canvas) {
+            const ctx = scaleCanvas(canvas, 400, 250);
+            const categories = Object.keys(expenses).filter(k => expenses[k] > 0);
+            const barWidth = 35;
+            const spacing = 50;
+            const padding = 40;
+            const chartHeight = 250 - padding - 20;
+            const maxValue = Math.max(income * 0.4, Math.max(...Object.values(expenses)));
+
+            // Draw axis
+            ctx.strokeStyle = '#30363d';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(padding, padding);
+            ctx.lineTo(padding, 250 - padding);
+            ctx.lineTo(400 - 20, 250 - padding);
+            ctx.stroke();
+
+            // Draw bars
+            categories.forEach((category, idx) => {
+                const amount = expenses[category];
+                const barHeight = (amount / maxValue) * chartHeight;
+                const x = padding + 20 + idx * spacing;
+                const y = 250 - padding - barHeight;
+
+                const isLeak = leaks.some(l => l.category === category);
+                ctx.fillStyle = isLeak ? '#f85149' : '#58a6ff';
+                ctx.fillRect(x, y, barWidth, barHeight);
+
+                // Add shadow/depth effect
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+                ctx.shadowOffsetY = 2;
+                ctx.shadowBlur = 4;
+
+                // Label at bottom
+                ctx.fillStyle = '#c9d1d9';
+                ctx.font = 'bold 12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.shadowColor = 'transparent';
+                ctx.fillText(capitalize(category).substring(0, 6), x + barWidth / 2, 250 - padding + 8);
+
+                // Amount on top
+                ctx.fillStyle = '#e6edf3';
+                ctx.font = 'bold 11px sans-serif';
+                const symbol = CURRENCIES[currentCurrency].symbol;
+                ctx.fillText(symbol + Math.round(amount), x + barWidth / 2, y - 8);
+            });
+
+            // Y-axis labels
+            ctx.fillStyle = '#8b949e';
+            ctx.font = '11px sans-serif';
+            ctx.textAlign = 'right';
+            for (let i = 0; i <= 4; i++) {
+                const value = (maxValue / 4) * i;
+                const y = 250 - padding - (chartHeight / 4) * i;
+                const symbol = CURRENCIES[currentCurrency].symbol;
+                ctx.fillText(symbol + Math.round(value), padding - 10, y - 2);
+            }
+        }
+
+    </script>
+</body>
+</html>
